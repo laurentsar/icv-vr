@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ICV-VR — Ligne du temps</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#0b1020" />
+  <link rel="icon" href="./img/icon-192.png" />
+  <link rel="apple-touch-icon" href="./img/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <!-- A-Frame chargé en premier (synchrone) pour que les composants custom de app.js
+       soient enregistrés avant le parse de la scène. Mis en cache par le SW au 1er chargement en ligne. -->
+  <script src="https://aframe.io/releases/1.7.0/aframe.min.js"></script>
+  <!-- synchrone (pas de defer) : enregistre le composant icv-rig AVANT le parse de la scène -->
+  <script src="./app.js"></script>
+</head>
+<body>
+
+  <!-- ================= UI 2D (hors VR) : gestion de la ligne du temps ================= -->
+  <div id="ui">
+    <header>
+      <h1>ICV-VR <span class="sub">Ligne du temps</span></h1>
+      <p class="hint">Ajoute tes images dans l'ordre chronologique (passé → présent), puis entre en VR pour parcourir la ligne. Le mode <b>traversée</b> répète le passage sur la ligne, comme en séance ICV.</p>
+    </header>
+
+    <section class="card">
+      <div class="row">
+        <label class="btn primary">
+          + Ajouter des images
+          <input id="file" type="file" accept="image/*" multiple hidden />
+        </label>
+        <button id="sortDate" class="btn">Trier par date</button>
+        <span id="count" class="muted"></span>
+      </div>
+      <ul id="list" class="list"></ul>
+      <p id="empty" class="muted center">Aucune image. Commence par en ajouter.</p>
+    </section>
+
+    <section class="card vrcard">
+      <div class="row wrap">
+        <button id="enterVR" class="btn primary big">🥽 Entrer en VR</button>
+        <button id="preview" class="btn big">👁 Aperçu 3D (sans casque)</button>
+      </div>
+      <details>
+        <summary>Réglages</summary>
+        <div class="settings">
+          <label>Espacement des images (m)
+            <input id="setSpacing" type="range" min="1.2" max="4" step="0.1" value="2.2" />
+            <output id="outSpacing">2.2</output>
+          </label>
+          <label>Vitesse de traversée (m/s)
+            <input id="setSpeed" type="range" min="0.2" max="2" step="0.1" value="0.6" />
+            <output id="outSpeed">0.6</output>
+          </label>
+          <label>Hauteur des images (m)
+            <input id="setHeight" type="range" min="0.8" max="2.2" step="0.1" value="1.4" />
+            <output id="outHeight">1.4</output>
+          </label>
+          <label class="chk"><input id="setVignette" type="checkbox" checked /> Vignette anti-nausée pendant le mouvement</label>
+        </div>
+      </details>
+      <p class="hint small">En VR : <b>gâchette</b> = lancer / mettre en pause la traversée · <b>bouton A/X</b> = recommencer le passage · <b>joystick</b> = avancer/reculer manuellement. Compteur de passages affiché devant toi.</p>
+    </section>
+
+    <footer class="muted small">Données 100% locales (IndexedDB, sur le casque). Rien n'est envoyé en ligne.</footer>
+  </div>
+
+  <!-- ================= Scène A-Frame ================= -->
+  <a-scene id="scene" background="color: #0b1020"
+           renderer="colorManagement: true; antialias: true; foveationLevel: 1"
+           fog="type: linear; color: #0b1020; near: 6; far: 38" style="display:none">
+
+    <a-assets timeout="20000"></a-assets>
+
+    <!-- Ciel dégradé doux -->
+    <a-sky color="#11183a"></a-sky>
+
+    <!-- Sol -->
+    <a-circle rotation="-90 0 0" radius="60" color="#0d1430" material="opacity: 1"></a-circle>
+    <a-entity id="ground-grid" rotation="-90 0 0"></a-entity>
+
+    <!-- Lumière douce -->
+    <a-entity light="type: hemisphere; color: #cfe0ff; groundColor: #20305a; intensity: 0.9"></a-entity>
+    <a-entity light="type: directional; intensity: 0.4" position="2 4 1"></a-entity>
+
+    <!-- Conteneur de la ligne du temps (rempli par app.js) -->
+    <a-entity id="timeline"></a-entity>
+
+    <!-- Panneau d'info VR (compteur de passages) -->
+    <a-entity id="hud" position="0 2.4 -2.2">
+      <a-text id="hud-text" value="" align="center" color="#dfe7ff" width="3"></a-text>
+    </a-entity>
+
+    <!-- Rig joueur : porte la caméra et les manettes -->
+    <a-entity id="rig" icv-rig position="0 0 0">
+      <a-entity id="camera" camera look-controls wasd-controls="acceleration: 30" position="0 1.6 0">
+        <!-- Vignette de confort (sphère intérieure qui s'opacifie pendant le mouvement) -->
+        <a-entity id="vignette" geometry="primitive: sphere; radius: 0.18; thetaStart: 0; thetaLength: 180"
+                  material="color: #000; side: back; transparent: true; opacity: 0; depthTest: false"
+                  position="0 0 0" visible="false"></a-entity>
+      </a-entity>
+      <a-entity id="left" laser-controls="hand: left" raycaster="objects: .clickable; far: 12" line="color: #5b8cff"></a-entity>
+      <a-entity id="right" laser-controls="hand: right" raycaster="objects: .clickable; far: 12" line="color: #5b8cff"></a-entity>
+    </a-entity>
+
+  </a-scene>
+
+</body>
+</html>
